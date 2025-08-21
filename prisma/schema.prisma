@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String?
+  role         UserRole @default(CUSTOMER)
+  name         String?
+  phone        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders Order[]
+
+  @@map("users")
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  basePrice   Float
+  options     Json // Pricing rules, paper types, sizes, finishes
+  images      String[]
+  featured    Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  quotes     Quote[]
+  orderItems OrderItem[]
+
+  @@map("services")
+}
+
+model Quote {
+  id           String     @id @default(cuid())
+  status       QuoteStatus @default(NEW)
+  customerName String
+  email        String
+  phone        String
+  company      String?
+  serviceId    String
+  specs        Json // Selected options, quantity, etc.
+  price        Float
+  validUntil   DateTime
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  service Service @relation(fields: [serviceId], references: [id])
+
+  @@map("quotes")
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  userId    String?
+  email     String
+  phone     String
+  status    OrderStatus @default(CREATED)
+  subtotal  Float
+  tax       Float
+  shipping  Float
+  total     Float
+  address   Json
+  notes     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  user  User?       @relation(fields: [userId], references: [id])
+  items OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String  @id @default(cuid())
+  orderId    String
+  serviceId  String
+  specs      Json
+  quantity   Int
+  unitPrice  Float
+  fileUrl    String?
+  previewUrl String?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id])
+
+  @@map("order_items")
+}
+
+model Lead {
+  id        String      @id @default(cuid())
+  channel   LeadChannel
+  payload   Json
+  processed Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  @@map("leads")
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  company   String?
+  quote     String
+  rating    Int      @default(5)
+  featured  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("testimonials")
+}
+
+model GalleryImage {
+  id        String   @id @default(cuid())
+  title     String?
+  url       String
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+
+  @@map("gallery_images")
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value Json
+
+  @@map("settings")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+  CUSTOMER
+}
+
+enum QuoteStatus {
+  NEW
+  PRICED
+  SENT
+  ACCEPTED
+  REJECTED
+}
+
+enum OrderStatus {
+  CREATED
+  PAID
+  IN_PRINT
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum LeadChannel {
+  WHATSAPP
+  FORM
+  PHONE
+  EMAIL
+}
